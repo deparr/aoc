@@ -27,8 +27,10 @@ pub fn main(init: std.process.Init) !void {
         else => return err,
     };
 
+    const input_dir = try std.Io.Dir.cwd().createDirPathOpen(io, "input", .{});
+
     var pathbuf: [16]u8 = undefined;
-    var output_file = try std.Io.Dir.cwd().createFile(io, try std.fmt.bufPrint(&pathbuf, "input/{s}", .{day}), .{});
+    var output_file = try input_dir.createFile(io, try std.fmt.bufPrint(&pathbuf, "{s}", .{day}), .{});
     var file_buf: [256]u8 = undefined;
     var file_writer = output_file.writer(io, &file_buf);
 

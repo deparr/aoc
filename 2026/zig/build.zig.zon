@@ -1,7 +1,7 @@
 .{
-    .name = .zig,
+    .name = .aoc,
     .version = "0.0.1",
     .minimum_zig_version = "0.17.0",
     .paths = .{""},
-    .fingerprint = 0xc1ce1081bfef4011,
+    .fingerprint = 0x808a3f8f2995443b,
 }
