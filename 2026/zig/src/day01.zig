@@ -19,13 +19,16 @@ fn solve(input: *std.Io.Reader) ! struct{u32, u32} {
 
     std.mem.sort(adlib.PairU32, pairs.items, {}, adlib.PairU32.lessThanB);
 
-    var mcp: u32 = 1;
-    var lcp: u32 = 1;
-    for (pairs.items, 1..) |p, i| {
-        mcp *= pairs.items[pairs.items.len - i].a;
-        lcp *= p.a;
-        if (i == 3) break;
-    }
+    const lci = pairs.items[0..3];
+    const mci = pairs.items[pairs.items.len - 3..];
+    const accFn = struct {
+        pub fn accFn(x: adlib.PairU32, i: usize, acc: u32) u32 {
+            _ = i;
+            return x.a * acc;
+        }
+    }.accFn;
+    const lcp = adlib.fold(adlib.PairU32, lci, u32, accFn, 1);
+    const mcp = adlib.fold(adlib.PairU32, mci, u32, accFn, 1);
 
     return .{ mcp, lcp };
 }

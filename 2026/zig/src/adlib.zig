@@ -173,3 +173,55 @@ test Queue {
 
     // resize
 }
+
+fn accInit(Q: type) Q {
+    return switch (@typeInfo(Q)) {
+        .int, .float => 0,
+        .@"struct" => |info| blk: {
+            for (info.field_attrs) |field| {
+                if (field.default_value_ptr == null) {
+                    @compileError("struct must be default initializable, or pass `acc_init`");
+                }
+            }
+            break :blk .{};
+        },
+        else => @compileError("can't fold over acc type: " ++ @typeName(Q)),
+    };
+}
+
+pub fn fold(
+    comptime T: type,
+    items: []const T,
+    comptime Q: type,
+    comptime accFn: fn (x: T, i: usize, acc: Q) Q,
+    acc_init: ?Q,
+) Q {
+    var acc = if (acc_init) |user_init|
+        user_init
+    else
+        accInit(Q);
+
+    for (items, 0..) |x, i| {
+        acc = accFn(x, i, acc);
+    }
+    return acc;
+}
+
+pub fn foldRight(
+    comptime T: type,
+    items: []const T,
+    comptime Q: type,
+    comptime accFn: fn (x: T, i: usize, acc: Q) Q,
+    acc_init: ?Q,
+) Q {
+    var acc = if (acc_init) |user_init|
+        user_init
+    else
+        accInit(Q);
+
+    var i: usize = items.len;
+    while (i > 0) : (i -= 1) {
+        acc = accFn(items[i - 1], i - 1, acc);
+    }
+    return acc;
+}
