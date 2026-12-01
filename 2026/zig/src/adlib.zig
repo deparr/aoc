@@ -51,6 +51,28 @@ pub fn dumpGrid(grid: [][]u8) void {
     }
 }
 
+pub fn Pair(comptime T: type) type {
+    return struct {
+        a: T,
+        b: T,
+
+        const Self = @This();
+
+        pub fn lessThanA(ctx: void, l: Self, r: Self) bool {
+            _ = ctx;
+            return l.a < r.a;
+        }
+
+        pub fn lessThanB(ctx: void, l: Self, r: Self) bool {
+            _ = ctx;
+            return l.b < r.b;
+        }
+    };
+}
+
+pub const PairU32 = Pair(u32);
+pub const PairU64 = Pair(u64);
+
 pub fn Queue(comptime T: type) type {
     return struct {
         front: usize,
