@@ -58,7 +58,6 @@ fn partTwo(input: *std.Io.Reader) !u32 {
     prog = std.mem.trim(u8, prog, &std.ascii.whitespace);
 
     var counts: [6]adlib.PairU32 = @splat(.{ .a = 0, .b = 0 });
-
     for (prog) |wp| {
         const ord = wpOrd(wp) - 1;
         counts[ord].a = wp;
@@ -75,6 +74,14 @@ fn partTwo(input: *std.Io.Reader) !u32 {
         wp.b = 0;
         prev = @intCast(wp.a);
     }
+
+    // closed form solution
+    // assuming each color is in the program
+    // moving to a new color is always len five, times five transitions (twenty five)
+    // every other move will be full six len
+    //
+    // so (prog.len minus five) times 6 plus twenty-five
+    std.debug.print("closed form: {d}\n", .{(prog.len - 5) * 6 + 25});
 
     return distance;
 }
