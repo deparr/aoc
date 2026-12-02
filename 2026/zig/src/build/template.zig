@@ -12,7 +12,7 @@ fn partTwo(input: *std.Io.Reader) !u32 {
 }
 
 pub fn main() !void {
-    var threaded = std.Io.Threaded.init(std.mem.Allocator.failing, .{});
+    var threaded = std.Io.Threaded.init(.failing, .{});
     const io = threaded.io();
     var buf: [4096]u8 = undefined; 
     const input = try adlib.inputFile("DAY", io);

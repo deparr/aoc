@@ -225,3 +225,37 @@ pub fn foldRight(
     }
     return acc;
 }
+
+pub fn any(
+    comptime T: type,
+    items: []const T,
+    comptime pred: fn (x: T, i: usize) bool,
+) struct { bool, usize } {
+    for (items, 0..) |x, i| {
+        if (pred(x, i)) return .{ true, i };
+    }
+    return .{ false, 0 };
+}
+
+pub fn all(
+    comptime T: type,
+    items: []const T,
+    comptime pred: fn (x: T, i: usize) bool,
+) bool {
+    for (items, 0..) |x, i| {
+        if (!pred(x, i)) return false;
+    }
+    return true;
+}
+
+pub fn count(
+    comptime T: type,
+    items: []const T,
+    comptime pred: fn (x: T, i: usize) bool,
+) usize {
+    var acc: usize = 0;
+    for (items, 0..) |x, i| {
+        acc += @intFromBool(pred(x, i));
+    }
+    return acc;
+}

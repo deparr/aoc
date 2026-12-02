@@ -30,6 +30,17 @@ pub fn build(b: *std.Build) void {
         input_step.dependOn(&fail_step.step);
     }
 
+    // this doesn't work either
+    // const scan_exe = b.addExecutable(.{
+    //     .name = "scan-days",
+    //     .root_module = b.createModule(.{
+    //         .root_source_file = b.path("src/build/scan-days.zig"),
+    //         .target = b.graph.host,
+    //         .optimize = .debug,
+    //     }),
+    // });
+    // const run_scan = b.addRunArtifact(scan_exe);
+
     // single day install
     const single_day_exe = addExecutableForDay(b, day, target, optimize);
     b.installArtifact(single_day_exe);

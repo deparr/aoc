@@ -22,7 +22,7 @@ fn solve(input: *std.Io.Reader) ! struct{u32, u32} {
     const lci = pairs.items[0..3];
     const mci = pairs.items[pairs.items.len - 3..];
     const accFn = struct {
-        pub fn accFn(x: adlib.PairU32, i: usize, acc: u32) u32 {
+        fn accFn(x: adlib.PairU32, i: usize, acc: u32) u32 {
             _ = i;
             return x.a * acc;
         }
@@ -34,7 +34,7 @@ fn solve(input: *std.Io.Reader) ! struct{u32, u32} {
 }
 
 pub fn main() !void {
-    var threaded = std.Io.Threaded.init(std.mem.Allocator.failing, .{});
+    var threaded = std.Io.Threaded.init(.failing, .{});
     const io = threaded.io();
     var buf: [4096]u8 = undefined; 
     const input = try adlib.inputFile("1", io);
