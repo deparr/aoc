@@ -1,5 +1,5 @@
 const std = @import("std");
-const adlib = @import("adlib.zig");
+const lib = @import("lib");
 const mem = std.mem;
 
 inline fn colorOrd(b: u8) u32 {
@@ -35,15 +35,15 @@ fn shortestPeriod(barcode: []const u8) u32 {
     return @intCast(period_len);
 }
 
-fn solve(input: *std.Io.Reader) !struct { u32, u32 } {
+pub fn solve(ctx: *lib.Context) !void {
     var instructions: u32 = 0;
-    var mega_barcode_list = try std.ArrayList(u8).initCapacity(adlib.allocator, 20000);
-    defer mega_barcode_list.deinit(adlib.allocator);
+    var mega_barcode_list = try std.ArrayList(u8).initCapacity(ctx.gpa, 20000);
+    defer mega_barcode_list.deinit(ctx.gpa);
 
-    while (try input.takeDelimiter('\n')) |raw| {
+    while (try ctx.in.takeDelimiter('\n')) |raw| {
         const barcode = std.mem.trim(u8, raw, &std.ascii.whitespace);
         const wildcards = mem.countScalar(u8, barcode, '?');
-        var colors: [6]adlib.PairU32 = @splat(.{ .a = 0, .b = 0 });
+        var colors: [6]lib.PairU32 = @splat(.{ .a = 0, .b = 0 });
         var known_colors: u32 = 0;
         for (barcode) |c| {
             if (c == '?') continue;
@@ -64,16 +64,6 @@ fn solve(input: *std.Io.Reader) !struct { u32, u32 } {
     const mega_barcode = mega_barcode_list.items;
     const mega_instructions = shortestPeriod(mega_barcode);
 
-    return .{ instructions, mega_instructions };
+    try ctx.out.print("part_one: {d}\npart_two: {d}\n\n", .{ instructions, mega_instructions });
 }
 
-pub fn main() !void {
-    var threaded = std.Io.Threaded.init(.failing, .{});
-    const io = threaded.io();
-    var buf: [4096]u8 = undefined;
-    const input = try adlib.inputFile("4", io);
-    var reader = input.reader(io, &buf);
-    const res_1, const res_2 = try solve(&reader.interface);
-    std.debug.print("part one: {d}\npart two: {d}\n\n", .{ res_1, res_2 });
-    input.close(io);
-}

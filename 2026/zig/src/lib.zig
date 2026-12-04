@@ -1,23 +1,47 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-pub const allocator = std.heap.smp_allocator;
-
 var iobuf: [4096]u8 = undefined;
+var inbuf: [4096]u8 = undefined;
+var outbuf: [512]u8 = undefined;
 
-pub fn collectStdin(gpa: std.mem.Allocator, io: Io) ![]u8 {
-    var stdin = Io.File.stdin().reader(io, &iobuf);
-    var reader = &stdin.interface;
-    return reader.allocRemaining(gpa, .unlimited);
-}
+pub const Context = struct {
+    io: Io,
+    gpa: Allocator,
+    in: *Io.Reader,
+    out: *Io.Writer,
+    file_in: *Io.File.Reader,
 
-pub fn inputFile(comptime day: []const u8, io: Io) !Io.File {
-    var path_buf: [32]u8 = undefined;
-    const path = try std.fmt.bufPrint(&path_buf, "input/{s}", .{day});
-    return Io.Dir.cwd().openFile(io, path, .{});
-}
+    pub fn init(io: Io, gpa: Allocator, in: *Io.Reader, out: *Io.Writer, file_in: *Io.File.Reader) Context {
+        return .{
+            .io = io,
+            .gpa = gpa,
+            .in = in,
+            .out = out,
+            .file_in = file_in,
+        };
+    }
 
-pub fn makeGrid(gpa: std.mem.Allocator, input: []const u8) ![][]u8 {
+    pub fn deinit(self: *Context) void {
+        self.* = undefined;
+    }
+
+    pub fn rewind(self: *Context) !void {
+        return self.file_in.seekTo(0);
+    }
+
+    pub fn collectGrid(self: *Context) ![][]u8 {
+        return streamGrid(self.gpa, self.in);
+    }
+
+    const Input = struct {
+        handle: Io.File,
+        file_reader: Io.File.Reader,
+    };
+};
+
+pub fn makeGrid(gpa: Allocator, input: []const u8) ![][]u8 {
     var grid: std.ArrayList([]const u8) = try .initCapacity(gpa, std.mem.count(u8, input, "\n"));
     var line_it = std.mem.tokenizeScalar(u8, input, '\n');
     while (line_it.next()) |line| {
@@ -29,7 +53,7 @@ pub fn makeGrid(gpa: std.mem.Allocator, input: []const u8) ![][]u8 {
     return @ptrCast(try grid.toOwnedSlice(gpa));
 }
 
-pub fn streamGrid(gpa: std.mem.Allocator, stream: *std.Io.Reader) ![][]u8 {
+pub fn streamGrid(gpa: Allocator, stream: *std.Io.Reader) ![][]u8 {
     var grid: std.ArrayList([]u8) = try .initCapacity(gpa, 100);
     while (try stream.takeDelimiter('\n')) |line| {
         std.debug.assert(line.len > 0);
@@ -40,7 +64,7 @@ pub fn streamGrid(gpa: std.mem.Allocator, stream: *std.Io.Reader) ![][]u8 {
     return try grid.toOwnedSlice(gpa);
 }
 
-pub fn freeGrid(gpa: std.mem.Allocator, grid: [][]u8) void {
+pub fn freeGrid(gpa: Allocator, grid: [][]u8) void {
     for (grid) |row| gpa.free(row);
     gpa.free(grid);
 }
@@ -80,12 +104,12 @@ pub fn Queue(comptime T: type) type {
         front: usize,
         back: usize,
         buffer: []T,
-        allocator: std.mem.Allocator,
+        allocator: Allocator,
 
         const Self = @This();
         const empty: Self = .{ .front = 0, .back = 0, .buffer = &.{} };
 
-        pub fn initCapacity(gpa: std.mem.Allocator, capacity: usize) !Self {
+        pub fn initCapacity(gpa: Allocator, capacity: usize) !Self {
             const buf = try gpa.alloc(T, capacity);
 
             return .{

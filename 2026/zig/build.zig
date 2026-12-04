@@ -30,7 +30,6 @@ pub fn build(b: *std.Build) void {
         input_step.dependOn(&fail_step.step);
     }
 
-    // this doesn't work either
     // const scan_exe = b.addExecutable(.{
     //     .name = "scan-days",
     //     .root_module = b.createModule(.{
@@ -41,13 +40,20 @@ pub fn build(b: *std.Build) void {
     // });
     // const run_scan = b.addRunArtifact(scan_exe);
 
+    const lib_module = b.createModule(.{
+        .root_source_file = b.path("src/lib.zig"),
+        .optimize = optimize,
+        .target = target,
+    });
+
     // single day install
-    const single_day_exe = addExecutableForDay(b, day, target, optimize);
+    const single_day_exe = addExecutableForDay(b, day, target, optimize, lib_module);
     b.installArtifact(single_day_exe);
 
     // run single day
     const run_single_day_exe = b.addRunArtifact(single_day_exe);
     run_step.dependOn(&run_single_day_exe.step);
+    run_single_day_exe.addPassthruArgs();
 
     // create next day
     addNextDay(b, next_day_step, year, next_day);
@@ -57,7 +63,7 @@ pub fn build(b: *std.Build) void {
 
     // install all days
     for (1..day + 1) |d| {
-        const d_exe = addExecutableForDay(b, d, target, optimize);
+        const d_exe = addExecutableForDay(b, d, target, optimize, lib_module);
         all_step.dependOn(&b.addInstallArtifact(d_exe, .{}).step);
     }
 }
@@ -87,18 +93,26 @@ fn addNextDay(b: *std.Build, step: *std.Build.Step, year: []const u8, day: usize
     step.dependOn(fetch_step);
 }
 
-fn addExecutableForDay(b: *std.Build, day: usize, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize) *std.Build.Step.Compile {
+fn addExecutableForDay(b: *std.Build, day: usize, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize, lib: *std.Build.Module) *std.Build.Step.Compile {
     const source_file = b.fmt("src/day{d:02}.zig", .{day});
     const source_path = b.path(source_file);
     const day_name = b.fmt("day{d}", .{day});
+    const day_module = b.createModule(.{
+        .root_source_file = source_path,
+        .optimize = optimize,
+        .target = target,
+    });
+    day_module.addImport("lib", lib);
     const exe = b.addExecutable(.{
         .name = day_name,
         .root_module = b.createModule(.{
-            .root_source_file = source_path,
+            .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
         }),
     });
+    exe.root_module.addImport("day", day_module);
+    exe.root_module.addImport("lib", lib);
     return exe;
 }
 

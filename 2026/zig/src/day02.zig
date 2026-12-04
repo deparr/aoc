@@ -1,5 +1,5 @@
 const std = @import("std");
-const adlib = @import("adlib.zig");
+const lib = @import("lib");
 
 fn wpOrd(b: u8) u32 {
     return switch (b) {
@@ -21,9 +21,9 @@ fn wpDistance(from: u8, to: u8) u32 {
     };
 }
 
-fn partOne(input: *std.Io.Reader) !u32 {
+pub fn partOne(ctx: *lib.Context) !void {
     var buf: [2048]u8 = undefined;
-    const len = try input.readSliceShort(&buf);
+    const len = try ctx.in.readSliceShort(&buf);
     var prog: []const u8 = buf[0..len];
     prog = std.mem.trim(u8, prog, &std.ascii.whitespace);
 
@@ -34,11 +34,11 @@ fn partOne(input: *std.Io.Reader) !u32 {
         prev = wp;
     }
 
-    return distance;
+    return ctx.out.print("part_one: {d}\n", .{ distance });
 }
 
-fn nextFurthestWayPoint(from: u8, counts: []adlib.PairU32) ?*adlib.PairU32 {
-    var max: ?*adlib.PairU32 = null;
+fn nextFurthestWayPoint(from: u8, counts: []lib.PairU32) ?*lib.PairU32 {
+    var max: ?*lib.PairU32 = null;
     var max_dist: u32 = 0;
     for (counts) |*wp| {
         const to: u8 = @intCast(wp.a);
@@ -51,13 +51,13 @@ fn nextFurthestWayPoint(from: u8, counts: []adlib.PairU32) ?*adlib.PairU32 {
     return max;
 }
 
-fn partTwo(input: *std.Io.Reader) !u32 {
+pub fn partTwo(ctx: *lib.Context) !void {
     var buf: [2048]u8 = undefined;
-    const len = try input.readSliceShort(&buf);
+    const len = try ctx.in.readSliceShort(&buf);
     var prog: []const u8 = buf[0..len];
     prog = std.mem.trim(u8, prog, &std.ascii.whitespace);
 
-    var counts: [6]adlib.PairU32 = @splat(.{ .a = 0, .b = 0 });
+    var counts: [6]lib.PairU32 = @splat(.{ .a = 0, .b = 0 });
     for (prog) |wp| {
         const ord = wpOrd(wp) - 1;
         counts[ord].a = wp;
@@ -81,20 +81,6 @@ fn partTwo(input: *std.Io.Reader) !u32 {
     // every other move will be full six len
     //
     // so (prog.len minus five) times 6 plus twenty-five
-    std.debug.print("closed form: {d}\n", .{(prog.len - 5) * 6 + 25});
-
-    return distance;
-}
-
-pub fn main() !void {
-    var threaded = std.Io.Threaded.init(.failing, .{});
-    const io = threaded.io();
-    var buf: [4096]u8 = undefined;
-    const input = try adlib.inputFile("2", io);
-    var reader = input.reader(io, &buf);
-    const res_1 = try partOne(&reader.interface);
-    try reader.seekTo(0);
-    const res_2 = try partTwo(&reader.interface);
-    std.debug.print("part one: {d}\npart two: {d}\n\n", .{ res_1, res_2 });
-    input.close(io);
+    try ctx.out.print("closed form: {d}\n", .{(prog.len - 5) * 6 + 25});
+    return ctx.out.print("part_two: {d}\n\n", .{ distance });
 }

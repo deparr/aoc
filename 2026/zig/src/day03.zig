@@ -1,5 +1,5 @@
 const std = @import("std");
-const adlib = @import("adlib.zig");
+const lib = @import("lib");
 
 fn countSquares(grid: [][]u8) u32 {
     var squares: u32 = 0;
@@ -55,16 +55,10 @@ fn countRotatedSquares(grid: [][]u8) u32 {
     return squares;
 }
 
-pub fn main() !void {
-    var threaded = std.Io.Threaded.init(.failing, .{});
-    const io = threaded.io();
-    var buf: [4096]u8 = undefined;
-    const input = try adlib.inputFile("3", io);
-    var reader = input.reader(io, &buf);
-    const grid = try adlib.streamGrid(adlib.allocator, &reader.interface);
-    defer adlib.freeGrid(adlib.allocator, grid);
-    const res_1 = countSquares(grid);
-    const res_2 = countRotatedSquares(grid);
-    std.debug.print("part one: {d}\npart two: {d}\n\n", .{ res_1, res_2 });
-    input.close(io);
+pub fn solve(ctx: *lib.Context) !void {
+    const grid = try ctx.collectGrid();
+    defer lib.freeGrid(ctx.gpa, grid);
+    const squares = countSquares(grid);
+    const rotated_squares = countRotatedSquares(grid);
+    try ctx.out.print("part_one: {d}\npart_two: {d}\n\n", .{ squares, rotated_squares });
 }
