@@ -22,7 +22,8 @@ pub fn makeGrid(gpa: std.mem.Allocator, input: []const u8) ![][]u8 {
     var line_it = std.mem.tokenizeScalar(u8, input, '\n');
     while (line_it.next()) |line| {
         std.debug.assert(line.len > 0);
-        grid.appendAssumeCapacity(line);
+        const trimmed = std.mem.trim(u8, line, "\n\r");
+        grid.appendAssumeCapacity(trimmed);
     }
 
     return @ptrCast(try grid.toOwnedSlice(gpa));
@@ -32,7 +33,8 @@ pub fn streamGrid(gpa: std.mem.Allocator, stream: *std.Io.Reader) ![][]u8 {
     var grid: std.ArrayList([]u8) = try .initCapacity(gpa, 100);
     while (try stream.takeDelimiter('\n')) |line| {
         std.debug.assert(line.len > 0);
-        try grid.append(gpa, try gpa.dupe(u8, line));
+        const trimmed = std.mem.trim(u8, line, "\n\r");
+        try grid.append(gpa, try gpa.dupe(u8, trimmed));
     }
 
     return try grid.toOwnedSlice(gpa);
