@@ -70,7 +70,7 @@ const State = struct {
         return std.fmt.parseInt(u32, self.digits.items, 10) catch unreachable;
     }
 
-    inline fn str(self: *State, n: u32) void {
+    fn str(self: *State, n: u32) void {
         if (n > 9999) return;
         self.digits.expandToCapacity();
         @memset(self.digits.items, 0);
@@ -103,7 +103,9 @@ fn dfs(ctx: *SearchContext, state: State) !void {
             .ent => |d| try new_state.ent(ctx.arena, d),
         }
         new_state.presses += 1;
-        if (ctx.limit > 100 and ctx.res.contains(new_state.int())) continue;
+        if (ctx.limit > 100 and ctx.res.contains(new_state.int()))
+            continue;
+
         dfs(ctx, new_state) catch unreachable;
     }
 }
@@ -168,7 +170,7 @@ pub fn solve(ctx: *lib.Context) !void {
     const total_limit_3 = try searchWithContext(ctx.gpa, actions, 3);
     const total_unlimited = try searchWithContext(ctx.gpa, actions, std.math.maxInt(u32));
 
-    try ctx.out.print("part_one: {d}\n part_two: {d}\n\n", .{
+    try ctx.out.print("part_one: {d}\npart_two: {d}\n\n", .{
         total_limit_3,
         total_unlimited,
     });
