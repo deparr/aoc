@@ -1,5 +1,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const mem = std.mem;
 const Io = std.Io;
 
 var iobuf: [4096]u8 = undefined;
@@ -9,6 +10,7 @@ var outbuf: [512]u8 = undefined;
 pub const Context = struct {
     io: Io,
     gpa: Allocator,
+    arena: std.heap.ArenaAllocator,
     in: *Io.Reader,
     out: *Io.Writer,
     file_in: *Io.File.Reader,
@@ -17,6 +19,7 @@ pub const Context = struct {
         return .{
             .io = io,
             .gpa = gpa,
+            .arena = .init(gpa),
             .in = in,
             .out = out,
             .file_in = file_in,
@@ -24,6 +27,7 @@ pub const Context = struct {
     }
 
     pub fn deinit(self: *Context) void {
+        self.arena.deinit();
         self.* = undefined;
     }
 
@@ -42,11 +46,11 @@ pub const Context = struct {
 };
 
 pub fn makeGrid(gpa: Allocator, input: []const u8) ![][]u8 {
-    var grid: std.ArrayList([]const u8) = try .initCapacity(gpa, std.mem.count(u8, input, "\n"));
-    var line_it = std.mem.tokenizeScalar(u8, input, '\n');
+    var grid: std.ArrayList([]const u8) = try .initCapacity(gpa, mem.count(u8, input, "\n"));
+    var line_it = mem.tokenizeScalar(u8, input, '\n');
     while (line_it.next()) |line| {
         std.debug.assert(line.len > 0);
-        const trimmed = std.mem.trim(u8, line, "\n\r");
+        const trimmed = mem.trim(u8, line, "\n\r");
         grid.appendAssumeCapacity(trimmed);
     }
 
@@ -57,7 +61,7 @@ pub fn streamGrid(gpa: Allocator, stream: *std.Io.Reader) ![][]u8 {
     var grid: std.ArrayList([]u8) = try .initCapacity(gpa, 100);
     while (try stream.takeDelimiter('\n')) |line| {
         std.debug.assert(line.len > 0);
-        const trimmed = std.mem.trim(u8, line, "\n\r");
+        const trimmed = mem.trim(u8, line, "\n\r");
         try grid.append(gpa, try gpa.dupe(u8, trimmed));
     }
 
@@ -191,13 +195,19 @@ test Queue {
     queue.push(3);
     queue.push(4);
     queue.push(5);
-    try std.testing.expect(std.mem.eql(u8, queue.buffer, &.{ 1, 2, 3, 4, 5 }));
+    try std.testing.expect(mem.eql(u8, queue.buffer, &.{ 1, 2, 3, 4, 5 }));
     queue.push(6);
     try std.testing.expectEqual(9, queue.buffer.len);
     try std.testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4, 5, 6 }, queue.buffer[queue.front..queue.back]);
     queue.deinit();
 
     // resize
+}
+
+pub fn sum(items: []const u32) u32 {
+    var acc: u32 = 0;
+    for (items) |x| acc += x;
+    return acc;
 }
 
 fn accInit(Q: type) Q {

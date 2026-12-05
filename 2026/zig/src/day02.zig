@@ -1,5 +1,6 @@
 const std = @import("std");
 const lib = @import("lib");
+const mem = std.mem;
 
 fn wpOrd(b: u8) u32 {
     return switch (b) {
@@ -25,7 +26,7 @@ pub fn partOne(ctx: *lib.Context) !void {
     var buf: [2048]u8 = undefined;
     const len = try ctx.in.readSliceShort(&buf);
     var prog: []const u8 = buf[0..len];
-    prog = std.mem.trim(u8, prog, &std.ascii.whitespace);
+    prog = mem.trim(u8, prog, &std.ascii.whitespace);
 
     var prev: u8 = 'r';
     var distance: u32 = 0;
@@ -55,7 +56,7 @@ pub fn partTwo(ctx: *lib.Context) !void {
     var buf: [2048]u8 = undefined;
     const len = try ctx.in.readSliceShort(&buf);
     var prog: []const u8 = buf[0..len];
-    prog = std.mem.trim(u8, prog, &std.ascii.whitespace);
+    prog = mem.trim(u8, prog, &std.ascii.whitespace);
 
     var counts: [6]lib.PairU32 = @splat(.{ .a = 0, .b = 0 });
     for (prog) |wp| {

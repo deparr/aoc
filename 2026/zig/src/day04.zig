@@ -41,7 +41,7 @@ pub fn solve(ctx: *lib.Context) !void {
     defer mega_barcode_list.deinit(ctx.gpa);
 
     while (try ctx.in.takeDelimiter('\n')) |raw| {
-        const barcode = std.mem.trim(u8, raw, &std.ascii.whitespace);
+        const barcode = mem.trim(u8, raw, &std.ascii.whitespace);
         const wildcards = mem.countScalar(u8, barcode, '?');
         var colors: [6]lib.PairU32 = @splat(.{ .a = 0, .b = 0 });
         var known_colors: u32 = 0;
