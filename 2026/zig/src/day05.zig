@@ -13,75 +13,75 @@ const Action = union(enum) {
 };
 
 const State = struct {
-    digits: std.ArrayList(u8),
-    presses: u64,
+    presses: u16,
+    digits: [4]u8,
+    len: u8,
 
-    fn deinit(self: State, gpa: mem.Allocator) void {
-        self.digits.deinit(gpa);
+    const zero = State{ .digits = @splat('0'), .presses = 0, .len = 1 };
+
+    fn clone(self: State) State {
+        var new: State = undefined;
+        @memcpy(&new.digits, &self.digits);
+        new.presses = self.presses;
+        new.len = self.len;
+        return new;
     }
 
-    fn clone(self: State, gpa: mem.Allocator) !State {
-        const cloned = try self.digits.clone(gpa);
-        return .{ .digits = cloned, .presses = self.presses };
-    }
-
-    fn oct(self: *State, gpa: mem.Allocator) !void {
+    fn oct(self: *State) void {
         const n = self.int();
         const needed = std.fmt.count("{o}", .{n});
         if (needed > 4) return;
-        try self.digits.ensureTotalCapacity(gpa, needed);
-        self.digits.expandToCapacity();
-        const printed = try std.fmt.bufPrint(self.digits.items, "{o}", .{n});
-        self.digits.items = printed;
+        _ = std.fmt.bufPrint(&self.digits, "{o}", .{n}) catch unreachable;
+        self.len = @intCast(needed);
     }
 
     fn bksp(self: *State) void {
-        if (self.digits.items.len == 1) {
-            self.digits.items[0] = '0';
+        if (self.len == 1) {
+            self.digits[0] = '0';
         } else {
-            self.digits.items = self.digits.items[0 .. self.digits.items.len - 1];
+            self.len -|= 1;
         }
     }
 
     fn tr(self: *State, rep: lib.Pair(u8)) void {
-        for (self.digits.items) |*x| {
-            if (x.* == rep.a) x.* = rep.b;
+        for (0..self.len) |i| {
+            if (self.digits[i] == rep.a) self.digits[i] = rep.b;
         }
     }
 
-    fn mul(self: *State, n: u32) !void {
+    fn mul(self: *State, n: u32) void {
         self.str(self.int() * n);
     }
 
-    fn div(self: *State, n: u32) !void {
+    fn div(self: *State, n: u32) void {
         self.str(self.int() / n);
     }
 
-    fn ent(self: *State, gpa: mem.Allocator, d: u8) !void {
-        if (self.digits.items.len == 1 and self.digits.items[0] == '0') {
-            self.digits.items[0] = d;
+    fn ent(self: *State, d: u8) void {
+        if (self.len == 1 and self.digits[0] == '0') {
+            self.digits[0] = d;
             return;
         }
-        if (self.digits.items.len >= 4) return;
-        return self.digits.append(gpa, d);
+        if (self.len >= 4) return;
+
+        self.digits[self.len] = d;
+        self.len += 1;
     }
 
     inline fn int(self: *const State) u32 {
-        return std.fmt.parseInt(u32, self.digits.items, 10) catch unreachable;
+        return std.fmt.parseInt(u32, self.digits[0..self.len], 10) catch unreachable;
     }
 
     fn str(self: *State, n: u32) void {
         if (n > 9999) return;
-        self.digits.expandToCapacity();
-        @memset(self.digits.items, 0);
-        const printed = std.fmt.bufPrint(self.digits.items, "{d}", .{n}) catch unreachable;
-        self.digits.items = printed;
+        @memset(&self.digits, '0');
+        const printed = std.fmt.bufPrint(&self.digits, "{d}", .{n}) catch unreachable;
+        self.len = @intCast(printed.len);
     }
 };
 
 const SearchContext = struct {
     gpa: mem.Allocator,
-    arena: mem.Allocator,
     res: *std.AutoHashMap(u32, void),
     actions: []const Action,
     limit: u32,
@@ -93,42 +93,35 @@ fn dfs(ctx: *SearchContext, state: State) !void {
     if (state.presses >= ctx.limit) return;
 
     for (ctx.actions) |action| {
-        var new_state = try state.clone(ctx.arena);
+        var new_state = state.clone();
         switch (action) {
-            .oct => try new_state.oct(ctx.arena),
+            .oct => new_state.oct(),
             .bksp => new_state.bksp(),
             .tr => |tr| new_state.tr(tr),
-            .mul => |n| try new_state.mul(n),
-            .div => |n| try new_state.div(n),
-            .ent => |d| try new_state.ent(ctx.arena, d),
+            .mul => |n| new_state.mul(n),
+            .div => |n| new_state.div(n),
+            .ent => |d| new_state.ent(d),
         }
         new_state.presses += 1;
         if (ctx.limit > 100 and ctx.res.contains(new_state.int()))
             continue;
 
-        dfs(ctx, new_state) catch unreachable;
+        try dfs(ctx, new_state);
     }
 }
 
 fn searchWithContext(gpa: mem.Allocator, actions: []const Action, limit: u32) !u32 {
     var res = std.AutoHashMap(u32, void).init(gpa);
     defer res.deinit();
-    var search_arena = std.heap.ArenaAllocator.init(gpa);
     var search_ctx = SearchContext{
         .gpa = gpa,
-        .arena = search_arena.allocator(),
         .actions = actions,
         .res = &res,
         .limit = limit,
     };
 
-    var start_digits = try std.ArrayList(u8).initCapacity(search_arena.allocator(), 20);
-    start_digits.appendAssumeCapacity('0');
-    const start_state = State{ .digits = start_digits, .presses = 0 };
+    try dfs(&search_ctx, .zero);
 
-    try dfs(&search_ctx, start_state);
-
-    search_arena.deinit();
     var iter = res.keyIterator();
     var total: u32 = 0;
     while (iter.next()) |x| total += x.*;
