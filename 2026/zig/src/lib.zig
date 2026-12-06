@@ -81,6 +81,10 @@ pub fn dumpGrid(grid: [][]u8) void {
     }
 }
 
+pub fn trimSpace(raw: []const u8) []const u8 {
+    return mem.trim(u8, raw, &std.ascii.whitespace);
+}
+
 pub fn Pair(comptime T: type) type {
     return struct {
         a: T,
