@@ -26,6 +26,98 @@ const InterNode = struct {
     }
 };
 
+const SearchContext = struct {
+    seen: *std.AutoHashMap(u32, void),
+    reachable: *std.AutoHashMap(u32, void),
+    graph: *const std.AutoHashMap(u32, []u32),
+    max_depth: u32,
+};
+
+fn dfsInnerOnly(ctx: *SearchContext, node: u32, depth: u32) void {
+    ctx.reachable.putAssumeCapacity(node, {});
+    ctx.seen.putAssumeCapacity(node, {});
+    if (depth >= ctx.max_depth) {
+        return;
+    }
+    for (ctx.graph.get(node).?) |edge| {
+        const num_edge_edges = ctx.graph.get(edge).?.len;
+        if (ctx.seen.contains(edge) or num_edge_edges != 4)
+            continue;
+        dfsInnerOnly(ctx, edge, depth + 1);
+        _ = ctx.seen.remove(edge);
+    }
+}
+
+fn partOne(ctx: *lib.Context, graph: *const std.AutoHashMap(u32, []u32)) !void {
+    // The grid is 41 x 41, strongly connected
+    // each node has 4 edges, except corners and outer sides
+    // reaching the center is 20 moves from side mid points
+    //
+    // Corners can be found by finding nodes with only 2 edges.
+    //
+    // Side lengths can be found by starting from a corner
+    // and only traversing edges to nodes that have 3 or fewer edges, stopping
+    // when you reach the other corner.
+    //
+    // Side mid points are also found this way, stopping at half the side length.
+    //
+    // To find the center, start at opposing midpoints and find all reachable
+    // nodes in (side_length / 2) moves. The intersection of the reachable nodes
+    // should be a single node, the center;
+    //
+    // Im too lazy to recreate all the steps to find the mid points and orient
+    // them so heres the full diagram:
+    //
+    // ●                    ○                    ●
+    //   1066                 1566                 1491
+    //
+    //
+    //
+    //
+    // ○                                         ○
+    //   36                                        389
+    //
+    //
+    //
+    //
+    // ●                    ○                    ●
+    //   231                  495                  431
+
+    var seen = std.AutoHashMap(u32, void).init(ctx.gpa);
+    try seen.ensureTotalCapacity(graph.count());
+    defer seen.deinit();
+    var reachable1 = std.AutoHashMap(u32, void).init(ctx.gpa);
+    try reachable1.ensureTotalCapacity(graph.count() / 2);
+    defer reachable1.deinit();
+    var search_context = SearchContext{
+        .seen = &seen,
+        .graph = graph,
+        .reachable = &reachable1,
+        .max_depth = 20,
+    };
+
+    try seen.put(36, {});
+    dfsInnerOnly(&search_context, 36, 0);
+    try ctx.out.print("first search reachable: {d}\n", .{reachable1.count()});
+
+    seen.clearRetainingCapacity();
+    var reachable2 = std.AutoHashMap(u32, void).init(ctx.gpa);
+    try reachable2.ensureTotalCapacity(graph.count() / 2);
+    defer reachable2.deinit();
+    search_context.reachable = &reachable2;
+
+    try seen.put(389, {});
+    dfsInnerOnly(&search_context, 389, 0);
+    try ctx.out.print("second search reachable: {d}\n", .{reachable2.count()});
+
+    var iter = reachable1.keyIterator();
+    while (iter.next()) |n1| {
+        if (reachable2.contains(n1.*)) {
+            try ctx.out.print("center candidate: {d}\n", .{n1.*});
+        }
+    }
+}
+
 pub fn solve(ctx: *lib.Context) !void {
     var node_map: std.AutoHashMap(u32, InterNode) = .init(ctx.gpa);
     while (try ctx.in.takeDelimiter('\n')) |raw| {
@@ -77,85 +169,5 @@ pub fn solve(ctx: *lib.Context) !void {
     }
     node_map.deinit();
 
-    // grid is 41 x 41
-    // reaching the center is 20 moves from side mid points
-    var seen = std.AutoHashMap(u32, void).init(ctx.gpa);
-    try seen.ensureTotalCapacity(graph.count());
-    defer seen.deinit();
-    var reachable1 = std.AutoHashMap(u32, void).init(ctx.gpa);
-    try reachable1.ensureTotalCapacity(graph.count() / 2);
-    defer reachable1.deinit();
-    var search_context = SearchContext{
-        .seen = &seen,
-        .graph = &graph,
-        .reachable = &reachable1,
-        .max_depth = 20,
-    };
-    try seen.put(36, {});
-    dfsAlongSide(&search_context, 36, 0);
-    try ctx.out.print("first search reachable: {d}\n", .{ reachable1.count() });
-
-    seen.clearRetainingCapacity();
-    var reachable2 = std.AutoHashMap(u32, void).init(ctx.gpa);
-    try reachable2.ensureTotalCapacity(graph.count() / 2);
-    defer reachable2.deinit();
-    search_context.reachable = &reachable2;
-
-    try seen.put(389, {});
-    dfsAlongSide(&search_context, 389, 0);
-    try ctx.out.print("second search reachable: {d}\n", .{ reachable2.count() });
-    {
-        var iter = reachable1.keyIterator();
-        while (iter.next()) |n1| {
-            if (reachable2.contains(n1.*)) {
-                try ctx.out.print("center candidate: {d}\n", .{ n1.* });
-            }
-        }
-    }
-}
-
-const SearchContext = struct {
-    seen: *std.AutoHashMap(u32, void),
-    reachable: *std.AutoHashMap(u32, void),
-    graph: *std.AutoHashMap(u32, []u32),
-    max_depth: u32,
-    // min_len: u32,
-    // dest: u32,
-};
-
-fn dfsAlongSide(ctx: *SearchContext, node: u32, depth: u32) void {
-    ctx.reachable.putAssumeCapacity(node, {});
-    ctx.seen.putAssumeCapacity(node, {});
-    if (depth >=  ctx.max_depth) {
-        // std.debug.print("reachable prog: {d}\n", .{ ctx.reachable.count() });
-        return;
-    }
-    for (ctx.graph.get(node).?) |edge| {
-        const num_edge_edges = ctx.graph.get(edge).?.len;
-        if (ctx.seen.contains(edge) or num_edge_edges != 4)
-            continue;
-        dfsAlongSide(ctx, edge, depth + 1);
-        _ = ctx.seen.remove(edge);
-    }
-}
-
-fn dfs(ctx: *SearchContext, node: u32, depth: u32) void {
-    ctx.seen.put(node, {}) catch unreachable;
-    if (depth == ctx.max_depth) {
-        const node_edges = ctx.graph.get(node).?.len;
-        if (node_edges != 4) return;
-        std.debug.print("center candidate: {d}\n", .{node});
-        ctx.reachable += 1;
-        return;
-    }
-    // if (depth >= ctx.min_len) return;
-    // if (node == ctx.dest) {
-    //     ctx.min_len = @min(ctx.min_len, depth);
-    //     return;
-    // }
-    for (ctx.graph.get(node).?) |edge| {
-        if (ctx.seen.contains(edge))
-            continue;
-        dfs(ctx, edge, depth + 1);
-    }
+    try partOne(ctx, &graph);
 }
